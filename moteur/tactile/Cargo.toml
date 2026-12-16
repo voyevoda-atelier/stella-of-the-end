@@ -1,0 +1,11 @@
+[package]
+name = "stella-tactile"
+description = "Gestes tactiles et cadrage de l'image : traduction des doigts en touches du moteur Artemis, sans dépendance au système"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "stella_tactile"
+path = "src/lib.rs"

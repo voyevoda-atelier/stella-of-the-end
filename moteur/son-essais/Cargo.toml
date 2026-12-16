@@ -1,0 +1,20 @@
+[package]
+name = "stella-son-essais"
+description = "Essais du son sur le jeu du joueur : prologue rendu hors ligne et comparé aux fichiers, sortie SDL3 factice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "stella-son-essais"
+path = "src/main.rs"
+
+[dependencies]
+stella-donnees = { path = "../donnees" }
+stella-scene = { path = "../scene" }
+stella-hote = { path = "../hote" }
+stella-son = { path = "../son", features = ["sdl"] }
+stella-video = { path = "../video" }
+stella-rendu = { path = "../rendu" }
+stella-plateforme = { path = "../plateforme" }

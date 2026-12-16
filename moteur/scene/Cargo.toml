@@ -1,0 +1,15 @@
+[package]
+name = "stella-scene"
+description = "État de scène du moteur Artemis réécrit, indépendant de tout affichage : couches, animations, transitions, messages, sons et vidéos demandés"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "stella_scene"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

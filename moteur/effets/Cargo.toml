@@ -1,0 +1,27 @@
+[package]
+name = "stella-effets"
+description = "Effets d'Artemis absents du rendu de base : shaders [lyshader] en WGSL, animations [anime], polices d'images .rft"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "stella_effets"
+path = "src/lib.rs"
+
+[dependencies]
+stella-texte = { path = "../texte" }
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "metal", "vulkan"], optional = true }
+bytemuck = { version = "1.25.2", features = ["derive"], optional = true }
+png = "0.18.1"
+
+[features]
+# Partie GPU (shaders WGSL) ; l'hôte s'en passe et ne lit que les polices .rft.
+default = ["gpu"]
+gpu = ["dep:wgpu", "dep:bytemuck"]
+
+[dev-dependencies]
+stella-donnees = { path = "../donnees" }
+pollster = "1.0.3"
+naga = { version = "31.0.1", features = ["wgsl-in", "spv-out", "glsl-out"] }

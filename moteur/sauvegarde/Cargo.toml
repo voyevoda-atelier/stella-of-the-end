@@ -1,0 +1,21 @@
+[package]
+name = "stella-sauvegarde"
+description = "Sauvegardes du moteur Artemis réécrit : fichiers BOWS/BOWG/BOWX de l'original, Pluto (Lua 5.1), modèle de partie à rejouer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "stella_sauvegarde"
+path = "src/lib.rs"
+
+[[bin]]
+name = "stella-sauvegarde"
+path = "src/bin/stella-sauvegarde.rs"
+
+[dependencies]
+stella-donnees = { path = "../donnees" }
+flate2 = "1.1"
+mlua = { version = "0.12", features = ["lua51", "vendored"] }
+png = "0.18.1"

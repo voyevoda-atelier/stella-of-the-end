@@ -1,0 +1,17 @@
+[package]
+name = "stella-parcours"
+description = "Parcours automatique sans fenêtre de Stella of The End : histoire entière, scènes isolées et menus, avec contrôle des répliques"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "stella-parcours"
+path = "src/main.rs"
+
+[dependencies]
+stella-hote = { path = "../hote" }
+stella-donnees = { path = "../donnees" }
+mlua = { version = "0.12", features = ["lua51", "vendored"] }
+serde_json = "1"

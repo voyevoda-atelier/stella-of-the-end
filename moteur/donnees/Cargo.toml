@@ -1,0 +1,20 @@
+[package]
+name = "stella-donnees"
+description = "Données d'un jeu Artemis lues dans le dossier du joueur : archives pf8, fichiers libres, system.ini, scripts .iet et .asb"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "stella_donnees"
+path = "src/lib.rs"
+
+[[bin]]
+name = "stella-donnees"
+path = "src/bin/stella-donnees.rs"
+
+[dependencies]
+sha1 = "0.10"
+sha2 = "0.10"
+crc32fast = "1.5"

@@ -1,0 +1,30 @@
+[package]
+name = "stella-plateforme"
+description = "Le moteur Artemis réécrit dans une fenêtre SDL3 (Android et Mac) : surface wgpu, cadrage 16:9, cycle de vie, toucher, cadence"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "stella_plateforme"
+path = "src/lib.rs"
+
+[[bin]]
+name = "stella-fenetre"
+path = "src/bin/stella-fenetre.rs"
+
+[dependencies]
+stella-hote = { path = "../hote" }
+stella-rendu = { path = "../rendu" }
+stella-scene = { path = "../scene" }
+stella-tactile = { path = "../tactile" }
+stella-son = { path = "../son", features = ["sdl"] }
+stella-sauvegarde = { path = "../sauvegarde" }
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "metal", "vulkan"] }
+pollster = "1.0.3"
+raw-window-handle = "0.6.2"
+sdl3-sys = { version = "0.7.4", features = ["use-pkg-config"] }
+
+[dev-dependencies]
+stella-donnees = { path = "../donnees" }

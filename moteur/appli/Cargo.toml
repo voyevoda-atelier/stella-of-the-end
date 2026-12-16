@@ -1,0 +1,36 @@
+[package]
+name = "stella-appli"
+description = "Le moteur Artemis réécrit assemblé : scripts, rendu, son, fenêtre"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "stella_appli"
+path = "src/lib.rs"
+
+[features]
+default = ["fenetre"]
+# Fenêtre, souris, clavier et toucher par SDL3 : boucle de stella-plateforme.
+fenetre = ["dep:stella-plateforme"]
+
+[[bin]]
+name = "stella"
+path = "src/bin/stella.rs"
+
+[[bin]]
+name = "stella-ecart"
+path = "src/bin/stella-ecart.rs"
+
+[dependencies]
+stella-hote = { path = "../hote" }
+stella-rendu = { path = "../rendu" }
+stella-scene = { path = "../scene" }
+stella-plateforme = { path = "../plateforme", optional = true }
+stella-donnees = { path = "../donnees" }
+stella-texte = { path = "../texte" }
+ab_glyph = "0.2"
+stella-sauvegarde = { path = "../sauvegarde" }
+# Rendu hors écran de stella-revue (textures cibles).
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "metal", "vulkan"] }

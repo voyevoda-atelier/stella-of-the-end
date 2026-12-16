@@ -1,0 +1,28 @@
+[package]
+name = "stella-son"
+description = "Son du moteur Artemis réécrit : décodage Ogg Vorbis, mélangeur (gains, fondus, panoramique, boucles), sortie SDL3 et rendu hors ligne en WAV"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+autobins = false
+
+[lib]
+name = "stella_son"
+path = "src/lib.rs"
+
+[[bin]]
+name = "stella-son"
+path = "src/bin/stella-son.rs"
+
+[features]
+default = []
+# Sortie par SDL3 (Mac, Android). Sans elle : mélangeur et rendu hors ligne seulement.
+sdl = ["dep:sdl3-sys"]
+
+[dependencies]
+stella-donnees = { path = "../donnees" }
+stella-scene = { path = "../scene" }
+lewton = "0.10"
+ogg = "0.9"
+sdl3-sys = { version = "0.7.4", optional = true, features = ["use-pkg-config"] }

@@ -1,0 +1,18 @@
+[package]
+name = "stella-video"
+description = "Décodage des vidéos du moteur Artemis réécrit : Theora des couches (intégré, Rust pur), MP4 plein écran (MediaCodec sur Android, ffmpeg sur Mac)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "stella_video"
+path = "src/lib.rs"
+
+[dependencies]
+theora_nrp = "0.3.0"
+ogg_nrp = "0.3.0"
+
+[target.'cfg(target_os = "android")'.dependencies]
+ndk-sys = { version = "0.6.0", features = ["media"] }
