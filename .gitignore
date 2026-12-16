@@ -1,0 +1,23 @@
+# Build outputs
+target/
+**/target/
+__pycache__/
+*.pyc
+.DS_Store
+
+# The game, saves, captures and anything made from them never belong here
+jeu/
+extrait/
+captures/
+*.pfs
+*.pfs.[0-9][0-9][0-9]
+*.exe
+*.dll
+*.dat
+*.ogv
+*.mp4
+*.wav
+
+# The proof of purchase is personal (Steam account ID, IP address)
+steam-ticket.bin
+*.bin
