@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+// SDL 3 sources (compiler.sh extracts the official archive there).
+def sdl3 = rootProject.file(providers.gradleProperty('stella.sdl3').getOrElse('sources-tierces/SDL3'))
+def sdlJava = new File(sdl3, 'android-project/app/src/main/java')
+if (!sdlJava.isDirectory()) {
+    throw new GradleException("stella.sdl3 (${sdl3}) is not an SDL 3 source tree: run compiler.sh")
+}
+
+android {
+    namespace 'org.github.stella.port'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'org.github.stella.port'
+        minSdk 30
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs = ['src/main/java', sdlJava]
+        }
+        // Launcher icon made by compiler.sh from the player's game images
+        // (outils/icones.py, ignored by git); it overrides the neutral one of
+        // src/main, which stays when no game copy is available.
+        debug {
+            res.srcDirs += ['src/icone/res']
+        }
+        release {
+            res.srcDirs += ['src/icone/res']
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Debug signature: the usual ~/.android/debug.keystore (never in the
+            // repository). Native code is built in release mode by compiler.sh.
+            debuggable true
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging false
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}

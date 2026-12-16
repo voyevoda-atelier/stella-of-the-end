@@ -1,0 +1,24 @@
+[package]
+name = "stella-android"
+version = "0.1.0"
+edition = "2024"
+description = "Bibliothèque libmain.so de l'app Android de Stella of The End : point d'entrée SDL_main du moteur Artemis réécrit"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Espace de travail à part : compilé pour aarch64-linux-android par cargo-ndk.
+[workspace]
+
+[lib]
+# SDLActivity charge libSDL3.so puis libmain.so et y appelle SDL_main.
+name = "main"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+stella-plateforme = { path = "../../moteur/plateforme" }
+
+[profile.release]
+opt-level = 3
+debug = "line-tables-only"
+panic = "unwind"

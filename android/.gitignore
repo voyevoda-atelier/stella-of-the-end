@@ -1,0 +1,11 @@
+# Sources et constructions tierces (copiées ou produites par compiler.sh)
+sources-tierces/
+build/
+.gradle/
+app/build/
+app/src/main/jniLibs/
+app/src/main/assets/
+rust/target/
+local.properties
+# Launcher icon made from the player's game images (compiler.sh, outils/icones.py)
+app/src/icone/
