@@ -18,6 +18,7 @@ pub fn animee(s: &Scene) -> bool {
         || !s.tweens.is_empty()
         || s.video.is_some()
         || !s.videos.is_empty()
+        || !s.sortantes.videos.is_empty()
         || !s.animes.is_empty()
         || s.messages.values().any(|m| !m.glyphes.is_empty() && m.fin() > s.temps)
 }

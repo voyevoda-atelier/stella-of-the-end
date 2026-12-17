@@ -12,7 +12,7 @@ pub use couche::{Couche, comparer_ids};
 pub use tween::Tween;
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Transition d'écran (`trans`) : de l'image figée au début vers l'arbre courant.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -25,6 +25,16 @@ pub struct Transition {
     pub ecoule: f64,
     /// Arbre affiché au début de la transition.
     pub avant: BTreeMap<String, Couche>,
+    /// Couches de `avant` supprimées ou recréées, et leurs vidéos, qui vont au bout du fondu.
+    #[serde(default)]
+    pub sortantes: Sortantes,
+}
+
+/// Couches encore à l'écran mais déjà supprimées ou recréées par le script.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Sortantes {
+    pub couches: BTreeSet<String>,
+    pub videos: BTreeMap<String, Video>,
 }
 
 /// Effet d'apparition ou de disparition des caractères (`scetween`).
@@ -168,8 +178,13 @@ pub struct Scene {
     pub suite_ouverte: Option<(u64, usize)>,
     pub prochaine_suite: u64,
     pub transition: Option<Transition>,
-    /// Arbre tel qu'au dernier `flip` ou à la dernière transition.
+    /// Arbre affiché : couches et images du dernier `flip` ou de la dernière transition, avec les
+    /// propriétés de la dernière image montrée (`suivre_affichage`).
     pub valide: BTreeMap<String, Couche>,
+    /// Couches de `valide` supprimées ou recréées depuis : elles gardent leurs propriétés à
+    /// l'écran jusqu'à la validation (l'ancien nœud n'est plus celui que les balises modifient).
+    #[serde(default)]
+    pub sortantes: Sortantes,
     pub messages: BTreeMap<String, Message>,
     pub message_courant: Option<String>,
     pub sons: BTreeMap<String, Son>,
@@ -195,6 +210,18 @@ impl Scene {
         Scene { largeur, hauteur, ..Default::default() }
     }
 
+    /// La couche `id` va être supprimée ou recréée : si elle est à l'écran, l'ancienne y reste,
+    /// vidéo comprise, jusqu'à la validation.
+    fn detacher(&mut self, id: &str) {
+        let video = self.videos.remove(id);
+        if self.valide.contains_key(id)
+            && self.sortantes.couches.insert(id.to_string())
+            && let Some(v) = video
+        {
+            self.sortantes.videos.insert(id.to_string(), v);
+        }
+    }
+
     /// Crée ou remplace une couche (`lyc`). Les parents manquants sont créés vides.
     pub fn creer_couche(&mut self, id: &str, fichier: Option<String>, proprietes: &[(String, String)]) {
         let mut p = couche::parent(id);
@@ -203,6 +230,10 @@ impl Scene {
             p = couche::parent(pa);
         }
         // Les enfants d'une couche recréée restent ; seule la couche elle-même change.
+        // La nouvelle n'a pas la vidéo de l'ancienne.
+        if self.couches.contains_key(id) {
+            self.detacher(id);
+        }
         let mut c = Couche { fichier, ..Default::default() };
         for (k, v) in proprietes {
             c.proprietes.insert(k.clone(), v.clone());
@@ -231,6 +262,7 @@ impl Scene {
     pub fn supprimer(&mut self, id: &str) -> usize {
         let a: Vec<String> = self.couches.keys().filter(|k| couche::est_dans(k, id)).cloned().collect();
         for k in &a {
+            self.detacher(k);
             if let Some(c) = self.couches.remove(k)
                 && let Some(m) = self.messages.get_mut(k)
             {
@@ -255,6 +287,12 @@ impl Scene {
             t.suite = Some((*sid, *rang));
             *rang += 1;
         }
+        // Un tween remplace celui en cours sur la même propriété de la même couche (hors suite
+        // en cours de déclaration) : sinon le plus long des deux la reprend quand l'autre finit.
+        let suite = t.suite.map(|(s, _)| s);
+        self.tweens.retain(|a| {
+            a.couche != t.couche || a.propriete != t.propriete || (suite.is_some() && a.suite.map(|(s, _)| s) == suite)
+        });
         // Valeur de départ posée tout de suite, délai compris.
         if let Some(c) = self.couches.get_mut(&t.couche)
             && t.suite.map(|(_, r)| r == 0).unwrap_or(true)
@@ -313,7 +351,7 @@ impl Scene {
         self.valide
             .iter()
             .map(|(id, v)| {
-                let c = match self.couches.get(id) {
+                let c = match self.couches.get(id).filter(|_| !self.sortantes.couches.contains(id)) {
                     Some(c) => Couche { fichier: v.fichier.clone(), implicite: v.implicite, proprietes: c.proprietes.clone() },
                     None => v.clone(),
                 };
@@ -322,8 +360,23 @@ impl Scene {
             .collect()
     }
 
+    /// Retient ce qui est à l'écran : les propriétés des couches affichées (tweens compris).
+    /// L'image sortante d'une transition et une couche supprimée avant le `flip` restent ainsi
+    /// où elles étaient, au lieu de revenir à leur place du dernier `flip`.
+    fn suivre_affichage(&mut self) {
+        for (id, v) in &mut self.valide {
+            if let Some(c) = self.couches.get(id)
+                && !self.sortantes.couches.contains(id)
+                && c.proprietes != v.proprietes
+            {
+                v.proprietes = c.proprietes.clone();
+            }
+        }
+    }
+
     pub fn flip(&mut self) {
         self.valide = self.couches.clone();
+        self.sortantes = Sortantes::default();
         self.version += 1;
     }
 
@@ -334,7 +387,7 @@ impl Scene {
             self.flip();
             return;
         }
-        self.transition = Some(Transition { genre, duree, regle, vague, ecoule: 0.0, avant });
+        self.transition = Some(Transition { genre, duree, regle, vague, ecoule: 0.0, avant, sortantes: std::mem::take(&mut self.sortantes) });
         self.valide = self.couches.clone();
         self.version += 1;
     }
@@ -374,6 +427,8 @@ impl Scene {
                 fini.push(i);
             }
         }
+        // Avant les suppressions de fin (`delete`) : la couche reste à sa valeur finale à l'écran.
+        self.suivre_affichage();
         for &i in fini.iter().rev() {
             let t = self.tweens.remove(i);
             if t.supprimer {
@@ -505,6 +560,102 @@ mod essais {
         assert!(s.transition.is_some());
         let ev = s.avancer(120.0);
         assert_eq!(ev, vec![Evenement::FinTransition]);
+    }
+
+    fn zoom(de: f64, vers: f64, supprimer: bool) -> Tween {
+        Tween {
+            couche: "1".into(),
+            propriete: "left".into(),
+            de,
+            vers,
+            duree: 100.0,
+            delai: 0.0,
+            courbe: "none".into(),
+            boucle: 0,
+            yoyo: false,
+            supprimer,
+            fin: None,
+            ecoule: 0.0,
+            suite: None,
+            pause: 0.0,
+        }
+    }
+
+    /// L'image sortante d'un fondu revenait à sa position de
+    /// départ. Elle reste à la dernière position montrée, couche gardée, recréée ou supprimée.
+    #[test]
+    fn fondu_garde_la_position() {
+        for cas in 0..3 {
+            let mut s = Scene::nouvelle(10, 10);
+            s.creer_couche("1", Some("a.png".into()), &p(&[("left", "0")]));
+            s.flip();
+            s.ajouter_tween(zoom(0.0, 50.0, false));
+            s.avancer(60.0);
+            assert_eq!(s.affichage()["1"].proprietes["left"], "30");
+            match cas {
+                1 => s.creer_couche("1", Some("b.png".into()), &p(&[("left", "7")])),
+                2 => assert_eq!(s.supprimer("1"), 1),
+                _ => {}
+            }
+            assert_eq!(s.affichage()["1"].proprietes["left"], "30", "cas {cas}, avant la validation");
+            assert_eq!(s.affichage()["1"].fichier.as_deref(), Some("a.png"));
+            s.commencer_transition(1, 100.0, None, 0.0);
+            assert_eq!(s.transition.as_ref().unwrap().avant["1"].proprietes["left"], "30", "cas {cas}");
+        }
+    }
+
+    #[test]
+    fn tween_remplace() {
+        let mut s = Scene::nouvelle(10, 10);
+        s.creer_couche("1", None, &[]);
+        s.ajouter_tween(Tween { duree: 500.0, ..zoom(0.0, 50.0, false) });
+        s.avancer(100.0);
+        s.ajouter_tween(zoom(10.0, 20.0, false));
+        s.avancer(120.0);
+        assert!(s.tweens.is_empty());
+        assert_eq!(s.couches["1"].proprietes["left"], "20");
+    }
+
+    /// La brume (vidéo de couche) d'une image qui sort s'estompe avec elle.
+    #[test]
+    fn video_sortante_gardee_pendant_le_fondu() {
+        let video = |f: &str, debut: f64| Video {
+            fichier: f.into(),
+            couche: Some("1".into()),
+            boucle: true,
+            passable: true,
+            debut,
+            duree: None,
+            finie: false,
+        };
+        let mut s = Scene::nouvelle(10, 10);
+        s.creer_couche("1", None, &[]);
+        s.videos.insert("1".into(), video("brume.ogv", 0.0));
+        s.flip();
+        s.supprimer("1");
+        s.creer_couche("1", None, &[]);
+        s.videos.insert("1".into(), video("neige.ogv", 5.0));
+        assert_eq!(s.sortantes.videos["1"].fichier, "brume.ogv");
+        s.commencer_transition(1, 100.0, None, 0.0);
+        assert!(s.sortantes.couches.is_empty() && s.sortantes.videos.is_empty());
+        assert_eq!(s.transition.as_ref().unwrap().sortantes.videos["1"].fichier, "brume.ogv");
+        assert_eq!(s.videos["1"].fichier, "neige.ogv");
+        s.avancer(120.0);
+        assert!(s.transition.is_none());
+    }
+
+    /// Tween à `delete` : jusqu'au `flip`, la couche supprimée reste à sa valeur finale.
+    #[test]
+    fn couche_supprimee_en_fin_de_tween() {
+        let mut s = Scene::nouvelle(10, 10);
+        s.creer_couche("1", None, &p(&[("left", "0")]));
+        s.flip();
+        s.ajouter_tween(zoom(0.0, 50.0, true));
+        s.avancer(120.0);
+        assert!(!s.existe("1"));
+        assert_eq!(s.affichage()["1"].proprietes["left"], "50");
+        s.flip();
+        assert!(s.affichage().is_empty());
     }
 
     /// Point 6 de la relecture : `lytweendel` pose la valeur finale et exécute la fin.

@@ -206,6 +206,13 @@ fn creer_cible(device: &wgpu::Device, l: u32, h: u32, nom: &str) -> Cible {
     Cible { texture, vue }
 }
 
+/// Fin de la clé (§v, décodeurs) d'une vidéo de couche sortante.
+const SORTANTE: &str = "\u{1}";
+
+fn cle_sortante(id: &str) -> String {
+    format!("{id}{SORTANTE}")
+}
+
 impl Rendu {
     /// Vidéos qui n'ont pas pu s'ouvrir ou se décoder depuis l'appel précédent : (fichier,
     /// raison). À passer à `Moteur::video_illisible` pour que le script n'attende pas la fin
@@ -693,11 +700,39 @@ impl Rendu {
     /// effacée) : sans cela leur fil de décodage, leurs décodeurs (MediaCodec sur Android) et
     /// leurs images d'avance restent jusqu'à la vidéo suivante du même emplacement.
     fn fermer_videos_finies(&mut self, scene: &Scene) {
+        let sortantes = scene.transition.as_ref().map_or(&scene.sortantes, |t| &t.sortantes);
+        // Une vidéo de couche qui passe du côté sortant garde son décodeur et sa texture, sous
+        // une autre clé : la couche recréée peut avoir la sienne sous le même identifiant.
+        for (id, v) in &sortantes.videos {
+            let cle = cle_sortante(id);
+            if self.videos.get(&cle).is_some_and(|(f, _, _)| f == &v.fichier)
+                || scene.videos.get(id).is_some_and(|n| n == v)
+                || self.videos.get(id).is_none_or(|(f, _, _)| f != &v.fichier)
+            {
+                continue;
+            }
+            if let Some(x) = self.videos.remove(id) {
+                self.videos.insert(cle.clone(), x);
+            }
+            let (de, vers) = (format!("§v|{id}"), format!("§v|{cle}"));
+            if let Some(t) = self.textures.remove(&de) {
+                self.textures.insert(vers.clone(), t);
+            }
+            if let Some(n) = self.versions.remove(&de) {
+                self.versions.insert(vers, n);
+            }
+            self.empreintes = [None, None, None];
+        }
         let finies: Vec<String> = self
             .videos
             .iter()
             .filter(|(id, (f, _, _))| {
-                let v = if id.is_empty() { scene.video.as_ref().filter(|v| v.couche.is_none()) } else { scene.videos.get(id.as_str()) };
+                let v = if id.is_empty() { scene.video.as_ref().filter(|v| v.couche.is_none()) } else {
+                    match id.strip_suffix(SORTANTE) {
+                        Some(id) => sortantes.videos.get(id),
+                        None => scene.videos.get(id.as_str()),
+                    }
+                };
                 v.is_none_or(|v| &v.fichier != f)
             })
             .map(|(id, _)| id.clone())
@@ -717,7 +752,14 @@ impl Rendu {
         }
     }
 
-    fn preparer(&mut self, vfs: &Vfs, couches: &std::collections::BTreeMap<String, Couche>, scene: &Scene) -> Vec<Appel> {
+    /// `sortantes` : pour l'arbre affiché, les couches que le script a déjà remplacées.
+    fn preparer(
+        &mut self,
+        vfs: &Vfs,
+        couches: &std::collections::BTreeMap<String, Couche>,
+        sortantes: Option<&stella_scene::Sortantes>,
+        scene: &Scene,
+    ) -> Vec<Appel> {
         self.fermer_videos_finies(scene);
         let mut ids: Vec<&String> = couches.keys().collect();
         ids.sort_by(|a, b| stella_scene::couche::comparer_ids(a, b));
@@ -787,13 +829,18 @@ impl Rendu {
             let mm = ecran.puis(&m);
             let (m0, m1) = ([mm.a, mm.b, mm.c, mm.d], [mm.e, mm.f, 0.0, 0.0]);
             let n_avant = appels.len();
-            if let Some(v) = scene.videos.get(id.as_str()) {
-                if let Some((w, h)) = self.image_video(vfs, id, v, scene.temps) {
+            let sortante = sortantes.filter(|s| s.couches.contains(id));
+            let video = match sortante {
+                Some(s) => s.videos.get(id).map(|v| (cle_sortante(id), v)),
+                None => scene.videos.get(id).map(|v| (id.clone(), v)),
+            };
+            if let Some((cle, v)) = video {
+                if let Some((w, h)) = self.image_video(vfs, &cle, v, scene.temps) {
                     let (rect, uv) = match geometrie::decoupe(c) {
                         Some([x, y, cw, ch]) => ([0.0, 0.0, cw, ch], [x / w, y / h, (x + cw) / w, (y + ch) / h]),
                         None => ([0.0, 0.0, w, h], [0.0, 0.0, 1.0, 1.0]),
                     };
-                    appels.push(Appel::Simple { tex: Some(format!("§v|{id}")), melange, dessin: Dessin { m0, m1, rect, uv, couleur: mult, mode } });
+                    appels.push(Appel::Simple { tex: Some(format!("§v|{cle}")), melange, dessin: Dessin { m0, m1, rect, uv, couleur: mult, mode } });
                 }
             } else {
             let fichier = c.fichier.clone().filter(|f| {
@@ -1304,12 +1351,13 @@ impl Rendu {
         &mut self,
         vfs: &Vfs,
         couches: &std::collections::BTreeMap<String, Couche>,
+        sortantes: Option<&stella_scene::Sortantes>,
         scene: &Scene,
         vue: &wgpu::TextureView,
         format: wgpu::TextureFormat,
         cible: Option<usize>,
     ) {
-        let appels = self.preparer(vfs, couches, scene);
+        let appels = self.preparer(vfs, couches, sortantes, scene);
         self.uniformes_effets.clear();
         let mut dessins = Vec::new();
         let mut ncibles = 0;
@@ -1421,7 +1469,7 @@ impl Rendu {
             self.demander(vfs, nouveaux.iter().map(String::as_str), true);
         }
         match affiche {
-            Some(a) => self.dessiner(vfs, &a, scene, vue, format, cible),
+            Some(a) => self.dessiner(vfs, &a, Some(&scene.sortantes), scene, vue, format, cible),
             None => self.rendre_transition(vfs, scene, vue, format, cible),
         }
         self.borner_textures();
@@ -1430,8 +1478,8 @@ impl Rendu {
     fn rendre_transition(&mut self, vfs: &Vfs, scene: &Scene, vue: &wgpu::TextureView, format: wgpu::TextureFormat, cible: Option<usize>) {
         let Some(tr) = &scene.transition else { return };
         let (va, vb) = (self.cibles[1].vue.clone(), self.cibles[2].vue.clone());
-        self.dessiner(vfs, &tr.avant, scene, &va, FORMAT, Some(1));
-        self.dessiner(vfs, &scene.couches, scene, &vb, FORMAT, Some(2));
+        self.dessiner(vfs, &tr.avant, Some(&tr.sortantes), scene, &va, FORMAT, Some(1));
+        self.dessiner(vfs, &scene.couches, None, scene, &vb, FORMAT, Some(2));
         // Le fondu écrit la cible : son contenu ne correspond plus à aucune empreinte.
         if let Some(i) = cible {
             self.empreintes[i] = None;

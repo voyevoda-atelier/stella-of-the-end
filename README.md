@@ -88,7 +88,9 @@ troubleshooting: [docs/getting-started.md](docs/getting-started.md).
 
 ## How it was checked
 
-Version 0.1 (December 2026).
+Version 0.2 (December 2026). It corrects the fades of version 0.1, where a
+moving picture jumped back to its starting position as it faded out, and
+its fog or interference effect vanished at once.
 
 - The title screen and the prologue were compared with lossless
   screenshots of the original game running on Windows.

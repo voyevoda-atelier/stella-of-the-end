@@ -97,7 +97,12 @@ decoded on worker threads and the next text blocks are prepared ahead.
 Found along the way: the original's intermediate groups apply alpha twice
 in their default mode (the prologue looked lighter in the centre until
 this was reproduced); a transition keeps drawing the old tree live, movies
-included.
+included. Version 0.1 took the old tree as it was at the last commit: at
+each fade, a picture that had been moving jumped back to its starting
+position, and the fog and interference movies of the old picture vanished
+at once. Still screenshots did not show it; a film of the screen did.
+Version 0.2 keeps the last positions shown, and the old movies, until the
+end of the fade.
 
 Checked: the title screen matches the original's screenshot (mean
 difference 0.00 per channel, on a 0–255 scale), and the prologue

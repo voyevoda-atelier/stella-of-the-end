@@ -121,8 +121,10 @@ of `1.80.mw`). Each layer keeps **two
 copies**: the one on screen and the one being prepared. Tags change the
 copy being prepared; it becomes the one on screen when the engine
 **commits**, at the end of a transition (`trans`) or with `flip`. During a
-transition, the old tree keeps being drawn live, movies included; the new
-tree is drawn apart, and laid over it with an animated alpha (type 1) or
+transition, the old tree keeps being drawn live, movies included, with
+every layer where its tweens had brought it (not where it was at the last
+commit), even when the script has already deleted or replaced the layer;
+the new tree is drawn apart, and laid over it with an animated alpha (type 1) or
 through a greyscale rule picture (type 2, with a `vague` softness). A rule
 that cannot be read makes no transition, no commit and no wait.
 
